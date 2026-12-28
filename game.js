@@ -43,6 +43,7 @@
       this.y = homeY;
       this.radius = 28;
       this.deployed = false;
+      this.returning = false;
       this.value = value;
       this.trend = trend;
     }
@@ -169,6 +170,7 @@
       sensor.x = sensor.homeX;
       sensor.y = sensor.homeY;
       sensor.deployed = false;
+      sensor.returning = false;
     }
     hoveredSensor = null;
     syncUI();
@@ -190,6 +192,18 @@
         gameState.state = GAME_STATES.LOSE;
       }
       syncUI();
+    }
+
+    const lerpFactor = Math.min(1, dt * 14);
+    for (const sensor of sensors) {
+      if (!sensor.returning) continue;
+      sensor.x += (sensor.homeX - sensor.x) * lerpFactor;
+      sensor.y += (sensor.homeY - sensor.y) * lerpFactor;
+      if (Math.hypot(sensor.homeX - sensor.x, sensor.homeY - sensor.y) < 0.5) {
+        sensor.x = sensor.homeX;
+        sensor.y = sensor.homeY;
+        sensor.returning = false;
+      }
     }
   }
 
@@ -428,6 +442,7 @@
       const sensor = sensors[i];
       if (sensor.deployed) continue;
       if (Math.hypot(pos.x - sensor.x, pos.y - sensor.y) <= sensor.radius) {
+        sensor.returning = false;
         gameState.draggingSensor = sensor;
         hoveredSensor = sensor;
         canvas.setPointerCapture(e.pointerId);
@@ -460,8 +475,27 @@
     if (!gameState.draggingSensor) return;
 
     const s = gameState.draggingSensor;
-    s.x = s.homeX;
-    s.y = s.homeY;
+    let snapped = false;
+
+    for (const slot of mountingSlots) {
+      if (slot.occupiedBy !== null || slot.id !== s.type) continue;
+      const dist = Math.hypot(s.x - slot.x, s.y - slot.y);
+      if (dist < s.radius + slot.radius) {
+        s.x = slot.x;
+        s.y = slot.y;
+        s.deployed = true;
+        s.returning = false;
+        slot.occupiedBy = s;
+        gameState.deployedSensors.push(s);
+        snapped = true;
+        break;
+      }
+    }
+
+    if (!snapped) {
+      s.returning = true;
+    }
+
     gameState.draggingSensor = null;
 
     if (canvas.hasPointerCapture(e.pointerId)) {
