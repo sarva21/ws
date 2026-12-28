@@ -195,6 +195,18 @@
     hudTimerEl.textContent =
       gameState.currentLevel === 1 ? "∞" : `${Math.max(0, Math.ceil(gameState.timer))}s`;
 
+    if (gameState.currentLevel === 2) {
+      if (gameState.timer < 5) {
+        hudTimerEl.style.color = "#f87171";
+      } else if (gameState.timer < 15) {
+        hudTimerEl.style.color = "#fbbf24";
+      } else {
+        hudTimerEl.style.color = "";
+      }
+    } else {
+      hudTimerEl.style.color = "";
+    }
+
     menuOverlay.classList.toggle("hidden", gameState.state !== GAME_STATES.MENU);
     winOverlay.classList.toggle("hidden", gameState.state !== GAME_STATES.WIN);
     loseOverlay.classList.toggle("hidden", gameState.state !== GAME_STATES.LOSE);
@@ -211,13 +223,14 @@
   function resetLevel(levelNumber) {
     gameState.currentLevel = levelNumber;
     gameState.state = levelNumber === 2 ? GAME_STATES.LEVEL_2 : GAME_STATES.LEVEL_1;
-    gameState.timer = levelNumber === 2 ? 60 : 0;
+    gameState.timer = levelNumber === 2 ? 45 : 0;
     gameState.attemptsLeft = 3;
     const patternKeys = Object.keys(WEATHER_PATTERNS);
+    const level2Keys = patternKeys.filter((k) => k !== "STORMY");
     const chosenKey =
       levelNumber === 1
         ? "STORMY"
-        : patternKeys[Math.floor(Math.random() * patternKeys.length)];
+        : level2Keys[Math.floor(Math.random() * level2Keys.length)];
     gameState.targetWeather = chosenKey;
     const pattern = WEATHER_PATTERNS[chosenKey];
 
