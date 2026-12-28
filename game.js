@@ -190,7 +190,7 @@
     hudLevelEl.textContent = String(gameState.currentLevel);
     hudScoreEl.textContent = String(gameState.score);
     hudTimerEl.textContent =
-      gameState.currentLevel === 1 ? "Training" : `${Math.max(0, Math.ceil(gameState.timer))}s`;
+      gameState.currentLevel === 1 ? "∞" : `${Math.max(0, Math.ceil(gameState.timer))}s`;
 
     menuOverlay.classList.toggle("hidden", gameState.state !== GAME_STATES.MENU);
     winOverlay.classList.toggle("hidden", gameState.state !== GAME_STATES.WIN);
@@ -210,7 +210,10 @@
     gameState.timer = levelNumber === 2 ? 60 : 0;
     gameState.attemptsLeft = 3;
     const patternKeys = Object.keys(WEATHER_PATTERNS);
-    const chosenKey = patternKeys[Math.floor(Math.random() * patternKeys.length)];
+    const chosenKey =
+      levelNumber === 1
+        ? "STORMY"
+        : patternKeys[Math.floor(Math.random() * patternKeys.length)];
     gameState.targetWeather = chosenKey;
     const pattern = WEATHER_PATTERNS[chosenKey];
 
@@ -407,8 +410,22 @@
   }
 
   function drawMountingSlots(ctx) {
+    const nextEmptySlot =
+      gameState.state === GAME_STATES.LEVEL_1
+        ? mountingSlots.find((s) => s.occupiedBy === null)
+        : null;
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.006);
+
     for (const slot of mountingSlots) {
       ctx.save();
+
+      if (slot === nextEmptySlot) {
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.35 + pulse * 0.5})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(slot.x, slot.y, slot.radius + 6 + pulse * 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Subtle fill
       ctx.fillStyle = "rgba(8, 20, 38, 0.45)";
@@ -527,6 +544,17 @@
       ctx.textBaseline = "middle";
       ctx.fillText(feedbackMessage, LOGICAL_WIDTH / 2, boxY + 16);
       ctx.restore();
+    }
+
+    if (gameState.state === GAME_STATES.LEVEL_1) {
+      const stepText =
+        gameState.deployedSensors.length < 3
+          ? "Step 1: Drag sensors to matching slots"
+          : "Step 2: Read data & submit forecast";
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 15px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(stepText, LOGICAL_WIDTH / 2, 88);
     }
 
     // Core status readout
