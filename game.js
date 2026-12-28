@@ -406,29 +406,73 @@
     requestAnimationFrame(gameLoop);
   }
 
-  function getLogicalPointerPos(event) {
+  function getCanvasPos(e) {
     const rect = canvas.getBoundingClientRect();
     return {
-      x: ((event.clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
-      y: ((event.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
+      x: ((e.clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
+      y: ((e.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
     };
   }
 
-  canvas.addEventListener("pointermove", (event) => {
-    const pos = getLogicalPointerPos(event);
+  function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (gameState.state !== GAME_STATES.LEVEL_1 && gameState.state !== GAME_STATES.LEVEL_2) {
+      return;
+    }
+
+    const pos = getCanvasPos(e);
+    for (let i = sensors.length - 1; i >= 0; i--) {
+      const sensor = sensors[i];
+      if (sensor.deployed) continue;
+      if (Math.hypot(pos.x - sensor.x, pos.y - sensor.y) <= sensor.radius) {
+        gameState.draggingSensor = sensor;
+        hoveredSensor = sensor;
+        canvas.setPointerCapture(e.pointerId);
+        break;
+      }
+    }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    const pos = getCanvasPos(e);
+
+    if (gameState.draggingSensor) {
+      const s = gameState.draggingSensor;
+      s.x = clamp(pos.x, s.radius, LOGICAL_WIDTH - s.radius);
+      s.y = clamp(pos.y, s.radius, LOGICAL_HEIGHT - s.radius);
+      return;
+    }
+
     hoveredSensor = null;
     for (const sensor of sensors) {
-      const dx = pos.x - sensor.x;
-      const dy = pos.y - sensor.y;
-      if (Math.hypot(dx, dy) <= sensor.radius) {
+      if (sensor.deployed) continue;
+      if (Math.hypot(pos.x - sensor.x, pos.y - sensor.y) <= sensor.radius) {
         hoveredSensor = sensor;
         break;
       }
     }
   });
 
+  canvas.addEventListener("pointerup", (e) => {
+    if (!gameState.draggingSensor) return;
+
+    const s = gameState.draggingSensor;
+    s.x = s.homeX;
+    s.y = s.homeY;
+    gameState.draggingSensor = null;
+
+    if (canvas.hasPointerCapture(e.pointerId)) {
+      canvas.releasePointerCapture(e.pointerId);
+    }
+  });
+
   canvas.addEventListener("pointerleave", () => {
-    hoveredSensor = null;
+    if (!gameState.draggingSensor) {
+      hoveredSensor = null;
+    }
   });
 
   startBtn.addEventListener("click", () => {
