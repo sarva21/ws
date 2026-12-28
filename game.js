@@ -213,7 +213,41 @@
   let hoveredSensor = null;
   let blockers = [];
   let shakeTimer = 0;
-  let blockedPopup = { text: "Blocked!", x: 0, y: 0, timer: 0 };
+  let particles = [];
+  let floatingTexts = [];
+  const MAX_PARTICLES = 120;
+
+  function spawnSparkles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      if (particles.length >= MAX_PARTICLES) {
+        particles.shift();
+      }
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const speed = 50 + Math.random() * 110;
+      const life = 0.4 + Math.random() * 0.35;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        size: 2 + Math.random() * 2.5,
+        color,
+        life,
+        maxLife: life,
+      });
+    }
+  }
+
+  function spawnFloatingText(text, x, y, color = "#f8fafc") {
+    floatingTexts.push({
+      text,
+      x,
+      y,
+      color,
+      life: 0.9,
+      maxLife: 0.9,
+    });
+  }
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
@@ -300,7 +334,8 @@
     feedbackMessage = "";
     feedbackTimer = 0;
     shakeTimer = 0;
-    blockedPopup.timer = 0;
+    particles = [];
+    floatingTexts = [];
     for (const slot of mountingSlots) {
       slot.occupiedBy = null;
     }
@@ -365,9 +400,26 @@
     if (shakeTimer > 0) {
       shakeTimer = Math.max(0, shakeTimer - dt);
     }
-    if (blockedPopup.timer > 0) {
-      blockedPopup.timer = Math.max(0, blockedPopup.timer - dt);
-      blockedPopup.y -= 28 * dt;
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+      }
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 30 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) {
+        floatingTexts.splice(i, 1);
+      }
     }
 
     if (gameState.state === GAME_STATES.LEVEL_1) {
@@ -387,7 +439,7 @@
             s.returning = true;
             gameState.draggingSensor = null;
             shakeTimer = 0.15;
-            blockedPopup = { text: "Blocked!", x: s.x, y: s.y - 20, timer: 0.75 };
+            spawnFloatingText("Blocked!", s.x, s.y - 20, "#f43f5e");
             break;
           }
         }
@@ -661,14 +713,24 @@
     drawSensorDock(ctx);
     drawTelemetryBadges(ctx);
 
-    if (blockedPopup.timer > 0) {
+    for (const p of particles) {
       ctx.save();
-      ctx.globalAlpha = Math.min(1, blockedPopup.timer / 0.25);
-      ctx.fillStyle = "#f43f5e";
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (const ft of floatingTexts) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, Math.max(0, ft.life / 0.35));
+      ctx.fillStyle = ft.color;
       ctx.font = "700 16px system-ui, -apple-system, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(blockedPopup.text, blockedPopup.x, blockedPopup.y);
+      ctx.fillText(ft.text, ft.x, ft.y);
       ctx.restore();
     }
 
@@ -812,6 +874,8 @@
         slot.occupiedBy = s;
         gameState.deployedSensors.push(s);
         snapped = true;
+        spawnSparkles(s.x, s.y, s.color, 14);
+        spawnFloatingText("Sensor Online!", s.x, s.y - 38, s.color);
         syncUI();
         break;
       }
@@ -854,6 +918,8 @@
           : "Forecast accurate! +100 pts";
       feedbackColor = "#34d399";
       feedbackTimer = 2.5;
+      spawnSparkles(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2, "#34d399", 24);
+      spawnFloatingText("+100!", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 20, "#34d399");
 
       if (gameState.currentLevel === 1) {
         awaitingNextLevel = true;
@@ -868,6 +934,7 @@
       feedbackMessage = `${hint} (${gameState.attemptsLeft} attempts left)`;
       feedbackColor = "#fbbf24";
       feedbackTimer = 4.0;
+      spawnFloatingText("Try Again", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 20, "#fbbf24");
 
       if (gameState.attemptsLeft <= 0) {
         gameState.state = GAME_STATES.LOSE;
