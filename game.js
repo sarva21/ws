@@ -142,6 +142,62 @@
     }
   }
 
+  class MovingBlocker {
+    constructor({ x, y, width, height, speed, minX, maxX, color = "#f43f5e" }) {
+      this.x = x;
+      this.y = y;
+      this.width = width;
+      this.height = height;
+      this.speed = speed;
+      this.minX = minX;
+      this.maxX = maxX;
+      this.color = color;
+    }
+
+    update(dt) {
+      this.x += this.speed * dt;
+      if (this.x <= this.minX) {
+        this.x = this.minX;
+        this.speed = Math.abs(this.speed);
+      } else if (this.x + this.width >= this.maxX) {
+        this.x = this.maxX - this.width;
+        this.speed = -Math.abs(this.speed);
+      }
+    }
+
+    draw(ctx) {
+      ctx.save();
+
+      // Visible dashed patrol track
+      const trackY = this.y + this.height / 2;
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = "rgba(244, 63, 94, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(this.minX, trackY);
+      ctx.lineTo(this.maxX, trackY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Rounded rectangular blocker body
+      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      ctx.strokeStyle = this.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(this.x, this.y, this.width, this.height, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Accent stripe / drone indicator
+      ctx.fillStyle = this.color;
+      ctx.beginPath();
+      ctx.roundRect(this.x + 8, this.y + this.height / 2 - 3, this.width - 16, 6, 3);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
   const mountingSlots = [
     { id: "WIND", x: 140, y: 140, radius: 38, label: "WIND", color: "#38bdf8", occupiedBy: null },
     { id: "TEMP", x: 480, y: 300, radius: 38, label: "TEMP", color: "#fb923c", occupiedBy: null },
@@ -155,6 +211,7 @@
   ];
 
   let hoveredSensor = null;
+  let blockers = [];
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
@@ -255,6 +312,33 @@
       sensor.deployed = false;
       sensor.returning = false;
     }
+
+    blockers = [];
+    if (levelNumber === 2) {
+      blockers.push(
+        new MovingBlocker({
+          x: 220,
+          y: 220,
+          width: 96,
+          height: 30,
+          speed: 140,
+          minX: 190,
+          maxX: 770,
+          color: "#f43f5e",
+        }),
+        new MovingBlocker({
+          x: 620,
+          y: 400,
+          width: 96,
+          height: 30,
+          speed: -175,
+          minX: 160,
+          maxX: 800,
+          color: "#fb7185",
+        })
+      );
+    }
+
     hoveredSensor = null;
     syncUI();
   }
@@ -280,6 +364,9 @@
       gameState.timer = Math.max(0, gameState.timer - dt);
       if (gameState.timer <= 0) {
         gameState.state = GAME_STATES.LOSE;
+      }
+      for (const blocker of blockers) {
+        blocker.update(dt);
       }
       syncUI();
     }
@@ -538,6 +625,9 @@
   function render() {
     drawBackground(ctx);
     drawMountingSlots(ctx);
+    for (const blocker of blockers) {
+      blocker.draw(ctx);
+    }
     drawSensorDock(ctx);
     drawTelemetryBadges(ctx);
 
