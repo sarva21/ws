@@ -82,39 +82,134 @@
     }
   }
 
-  function render() {
-    ctx.fillStyle = "#081426";
+  function drawBackground(ctx) {
+    // 1. Layered sky gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
+    skyGrad.addColorStop(0, "#0b2242");
+    skyGrad.addColorStop(0.55, "#194a7a");
+    skyGrad.addColorStop(1, "#3b7ea1");
+    ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-    // Subtle atmospheric grid
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.08)";
-    ctx.lineWidth = 1;
-    const gridSize = 40;
-    for (let x = gridSize; x < LOGICAL_WIDTH; x += gridSize) {
+    // Subtle sun / atmospheric glow
+    const sunGrad = ctx.createRadialGradient(740, 110, 10, 740, 110, 130);
+    sunGrad.addColorStop(0, "rgba(254, 240, 138, 0.55)");
+    sunGrad.addColorStop(0.4, "rgba(253, 224, 71, 0.18)");
+    sunGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(740, 110, 130, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Distant hills
+    ctx.fillStyle = "#163853";
+    ctx.beginPath();
+    ctx.moveTo(0, 390);
+    ctx.quadraticCurveTo(140, 310, 300, 365);
+    ctx.quadraticCurveTo(470, 415, 650, 340);
+    ctx.quadraticCurveTo(800, 290, 960, 360);
+    ctx.lineTo(960, LOGICAL_HEIGHT);
+    ctx.lineTo(0, LOGICAL_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#1e4b63";
+    ctx.beginPath();
+    ctx.moveTo(0, 425);
+    ctx.quadraticCurveTo(190, 370, 380, 415);
+    ctx.quadraticCurveTo(560, 450, 740, 395);
+    ctx.quadraticCurveTo(860, 365, 960, 405);
+    ctx.lineTo(960, LOGICAL_HEIGHT);
+    ctx.lineTo(0, LOGICAL_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Ground & coastal water base
+    ctx.fillStyle = "#1c3b2f";
+    ctx.fillRect(0, 440, 680, 100);
+
+    const waterGrad = ctx.createLinearGradient(660, 440, 660, LOGICAL_HEIGHT);
+    waterGrad.addColorStop(0, "#1d6fa3");
+    waterGrad.addColorStop(1, "#0f3d5e");
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(660, 440, 300, 100);
+
+    // Shoreline edge
+    ctx.fillStyle = "#2b5240";
+    ctx.fillRect(0, 436, 670, 8);
+
+    // 3. Wind tower on the left
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(110, 440);
+    ctx.lineTo(132, 200);
+    ctx.lineTo(148, 200);
+    ctx.lineTo(170, 440);
+    ctx.stroke();
+
+    // Cross braces on wind tower
+    ctx.lineWidth = 2;
+    for (let y = 240; y < 430; y += 45) {
+      const t = (y - 200) / 240;
+      const leftX = 132 - t * 22;
+      const rightX = 148 + t * 22;
       ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, LOGICAL_HEIGHT);
+      ctx.moveTo(leftX, y);
+      ctx.lineTo(rightX, y);
       ctx.stroke();
     }
-    for (let y = gridSize; y < LOGICAL_HEIGHT; y += gridSize) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(LOGICAL_WIDTH, y);
-      ctx.stroke();
-    }
+
+    // Wind tower top platform & mast
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillRect(118, 192, 44, 10);
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(137, 160, 6, 32);
+
+    // 4. Ground station platform in the center
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(350, 424, 260, 18);
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(364, 416, 232, 8);
+    // Station cabin
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(420, 354, 120, 62);
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(436, 370, 34, 24);
+    ctx.fillRect(490, 370, 34, 24);
+    // Cabin roof
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(410, 346, 140, 10);
+
+    // 5. Coastal pressure deck on the right
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(700, 420, 210, 14);
+    // Deck pilings into the water
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(718, 434, 12, 106);
+    ctx.fillRect(800, 434, 12, 106);
+    ctx.fillRect(882, 434, 12, 106);
+    // Deck railing
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(704, 398, 202, 22);
+  }
+
+  function render() {
+    drawBackground(ctx);
 
     // Core status readout
     ctx.fillStyle = "#e6f0ff";
     ctx.font = "600 20px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("Weather Station — Simulation G0281 Core", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 12);
+    ctx.fillText("Weather Station — Simulation G0281 Core", LOGICAL_WIDTH / 2, 44);
 
-    ctx.fillStyle = "#8aa4c8";
+    ctx.fillStyle = "#cbd5e1";
     ctx.font = "14px system-ui, -apple-system, sans-serif";
     ctx.fillText(
       `State: ${gameState.state} | Level: ${gameState.currentLevel} | Score: ${gameState.score} | Timer: ${gameState.timer.toFixed(1)}s`,
       LOGICAL_WIDTH / 2,
-      LOGICAL_HEIGHT / 2 + 18
+      68
     );
   }
 
