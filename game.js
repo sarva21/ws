@@ -167,14 +167,17 @@
   const menuOverlay = document.getElementById("menuOverlay");
   const winOverlay = document.getElementById("winOverlay");
   const loseOverlay = document.getElementById("loseOverlay");
+  const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
   const startBtn = document.getElementById("startBtn");
   const winReplayBtn = document.getElementById("winReplayBtn");
   const loseRestartBtn = document.getElementById("loseRestartBtn");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
   const submitForecastBtn = document.getElementById("submitForecastBtn");
   const weatherBtns = Array.from(document.querySelectorAll(".weather-btn"));
 
   let lastTimestamp = 0;
   let selectedWeather = null;
+  let awaitingNextLevel = false;
   let feedbackMessage = "";
   let feedbackColor = "#38bdf8";
   let feedbackTimer = 0;
@@ -195,6 +198,7 @@
     menuOverlay.classList.toggle("hidden", gameState.state !== GAME_STATES.MENU);
     winOverlay.classList.toggle("hidden", gameState.state !== GAME_STATES.WIN);
     loseOverlay.classList.toggle("hidden", gameState.state !== GAME_STATES.LOSE);
+    levelCompleteOverlay.classList.toggle("hidden", !awaitingNextLevel);
 
     for (const btn of weatherBtns) {
       btn.classList.toggle("active", btn.dataset.weather === selectedWeather);
@@ -220,6 +224,7 @@
     gameState.deployedSensors = [];
     gameState.draggingSensor = null;
     selectedWeather = null;
+    awaitingNextLevel = false;
     feedbackMessage = "";
     feedbackTimer = 0;
     for (const slot of mountingSlots) {
@@ -699,7 +704,8 @@
       feedbackTimer = 2.5;
 
       if (gameState.currentLevel === 1) {
-        resetLevel(2);
+        awaitingNextLevel = true;
+        syncUI();
       } else {
         gameState.state = GAME_STATES.WIN;
         syncUI();
@@ -716,6 +722,10 @@
       }
       syncUI();
     }
+  });
+
+  nextLevelBtn.addEventListener("click", () => {
+    resetLevel(2);
   });
 
   startBtn.addEventListener("click", () => {
