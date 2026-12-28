@@ -265,6 +265,7 @@
   const winReplayBtn = document.getElementById("winReplayBtn");
   const loseRestartBtn = document.getElementById("loseRestartBtn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const winSummary = document.getElementById("winSummary");
   const submitForecastBtn = document.getElementById("submitForecastBtn");
   const weatherBtns = Array.from(document.querySelectorAll(".weather-btn"));
 
@@ -309,8 +310,16 @@
       btn.classList.toggle("active", btn.dataset.weather === selectedWeather);
     }
 
+    const isPlaying =
+      (gameState.state === GAME_STATES.LEVEL_1 || gameState.state === GAME_STATES.LEVEL_2) &&
+      !awaitingNextLevel;
     const allDeployed = gameState.deployedSensors.length === 3;
-    submitForecastBtn.disabled = !(allDeployed && selectedWeather !== null);
+    submitForecastBtn.disabled = !(isPlaying && allDeployed && selectedWeather !== null);
+    restartBtn.disabled = gameState.state === GAME_STATES.MENU;
+
+    if (gameState.state === GAME_STATES.WIN && winSummary) {
+      winSummary.textContent = `Final Score: ${gameState.score} | Remaining Time: ${Math.max(0, Math.ceil(gameState.timer))}s`;
+    }
   }
 
   function resetLevel(levelNumber) {
@@ -785,6 +794,8 @@
     ctx.restore();
   }
 
+  let rafId = null;
+
   function gameLoop(timestamp) {
     if (!lastTimestamp) {
       lastTimestamp = timestamp;
@@ -797,7 +808,15 @@
     update(dt);
     render();
 
-    requestAnimationFrame(gameLoop);
+    rafId = requestAnimationFrame(gameLoop);
+  }
+
+  function startLoop() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+    }
+    lastTimestamp = 0;
+    rafId = requestAnimationFrame(gameLoop);
   }
 
   function getCanvasPos(e) {
@@ -971,5 +990,5 @@
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
   syncUI();
-  requestAnimationFrame(gameLoop);
+  startLoop();
 })();
