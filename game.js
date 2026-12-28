@@ -24,6 +24,100 @@
     draggingSensor: null,
   };
 
+  const SENSOR_CONFIG = Object.freeze({
+    WIND: { name: "Anemometer", color: "#22d3ee", unit: "kt" },
+    TEMP: { name: "Thermometer", color: "#fbbf24", unit: "°C" },
+    PRESSURE: { name: "Barometer", color: "#a78bfa", unit: "hPa" },
+  });
+
+  class Sensor {
+    constructor({ type, homeX, homeY, value = 0, trend = "steady" }) {
+      const cfg = SENSOR_CONFIG[type];
+      this.type = type;
+      this.name = cfg.name;
+      this.color = cfg.color;
+      this.unit = cfg.unit;
+      this.homeX = homeX;
+      this.homeY = homeY;
+      this.x = homeX;
+      this.y = homeY;
+      this.radius = 28;
+      this.deployed = false;
+      this.value = value;
+      this.trend = trend;
+    }
+
+    draw(ctx) {
+      ctx.save();
+      ctx.translate(this.x, this.y);
+
+      // Sensor body circle
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = this.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Vector icon per sensor type
+      ctx.strokeStyle = this.color;
+      ctx.fillStyle = this.color;
+      ctx.lineWidth = 2;
+
+      if (this.type === "WIND") {
+        // Anemometer: 3-arm rotor with cups
+        for (let i = 0; i < 3; i++) {
+          const angle = (i * Math.PI * 2) / 3 - Math.PI / 2;
+          const ax = Math.cos(angle) * 12;
+          const ay = Math.sin(angle) * 12;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(ax, ay);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(ax, ay, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (this.type === "TEMP") {
+        // Thermometer: vertical tube + bulb
+        ctx.beginPath();
+        ctx.roundRect(-3.5, -14, 7, 18, 3.5);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 8, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(-1.5, -8, 3, 14);
+      } else if (this.type === "PRESSURE") {
+        // Barometer: dial arc + needle
+        ctx.beginPath();
+        ctx.arc(0, 2, 12, Math.PI * 0.85, Math.PI * 2.15);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, 2);
+        ctx.lineTo(8, -5);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  const mountingSlots = [
+    { id: "WIND", x: 140, y: 140, radius: 38, label: "WIND", color: "#38bdf8", occupiedBy: null },
+    { id: "TEMP", x: 480, y: 300, radius: 38, label: "TEMP", color: "#fb923c", occupiedBy: null },
+    { id: "PRESSURE", x: 805, y: 360, radius: 38, label: "PRESSURE", color: "#34d399", occupiedBy: null },
+  ];
+
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
@@ -60,6 +154,9 @@
     gameState.targetWeather = null;
     gameState.deployedSensors = [];
     gameState.draggingSensor = null;
+    for (const slot of mountingSlots) {
+      slot.occupiedBy = null;
+    }
     syncUI();
   }
 
@@ -195,8 +292,46 @@
     ctx.strokeRect(704, 398, 202, 22);
   }
 
+  function drawMountingSlots(ctx) {
+    for (const slot of mountingSlots) {
+      ctx.save();
+
+      // Subtle fill
+      ctx.fillStyle = "rgba(8, 20, 38, 0.45)";
+      ctx.beginPath();
+      ctx.arc(slot.x, slot.y, slot.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Vibrant outer color ring
+      ctx.strokeStyle = slot.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(slot.x, slot.y, slot.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Dashed inner circular outline
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = "#e6f0ff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(slot.x, slot.y, slot.radius - 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Clear label
+      ctx.fillStyle = "#e6f0ff";
+      ctx.font = "700 12px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(slot.label, slot.x, slot.y);
+
+      ctx.restore();
+    }
+  }
+
   function render() {
     drawBackground(ctx);
+    drawMountingSlots(ctx);
 
     // Core status readout
     ctx.fillStyle = "#e6f0ff";
