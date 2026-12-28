@@ -236,10 +236,20 @@
     const lerpFactor = Math.min(1, dt * 14);
     for (const sensor of sensors) {
       if (sensor.deployed) {
+        const prevValue = sensor.value;
         sensor.phase += dt * 1.8;
         const amp = sensor.type === "WIND" ? 2.2 : sensor.type === "TEMP" ? 0.6 : 1.1;
         const noise = (Math.random() - 0.5) * amp * 0.25;
         sensor.value = sensor.baseValue + Math.sin(sensor.phase) * amp + noise;
+
+        const delta = sensor.value - prevValue;
+        if (delta > 0.03) {
+          sensor.trend = "↑";
+        } else if (delta < -0.03) {
+          sensor.trend = "↓";
+        } else {
+          sensor.trend = "→";
+        }
       }
 
       if (!sensor.returning) continue;
@@ -431,10 +441,40 @@
     }
   }
 
+  function drawTelemetryBadges(ctx) {
+    for (const sensor of sensors) {
+      if (!sensor.deployed) continue;
+
+      const text = `${Math.round(sensor.value)} ${sensor.unit} ${sensor.trend}`;
+      ctx.save();
+      ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+      const textWidth = ctx.measureText(text).width;
+      const badgeW = textWidth + 18;
+      const badgeH = 26;
+      const badgeX = clamp(sensor.x - badgeW / 2, 8, LOGICAL_WIDTH - badgeW - 8);
+      const badgeY = Math.max(10, sensor.y - sensor.radius - badgeH - 10);
+
+      ctx.fillStyle = "rgba(8, 20, 38, 0.92)";
+      ctx.strokeStyle = sensor.color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5);
+      ctx.restore();
+    }
+  }
+
   function render() {
     drawBackground(ctx);
     drawMountingSlots(ctx);
     drawSensorDock(ctx);
+    drawTelemetryBadges(ctx);
 
     // Core status readout
     ctx.fillStyle = "#e6f0ff";
