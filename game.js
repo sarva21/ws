@@ -175,6 +175,16 @@
 
   let lastTimestamp = 0;
   let selectedWeather = null;
+  let feedbackMessage = "";
+  let feedbackColor = "#38bdf8";
+  let feedbackTimer = 0;
+
+  const WEATHER_HINTS = Object.freeze({
+    SUNNY: "High pressure + warm temperature + light wind signals Sunny weather.",
+    WINDY: "Strong wind with moderate temperature & pressure signals Windy weather.",
+    RAINY: "Moderate wind + cool temperature + dipping pressure signals Rainy weather.",
+    STORMY: "Low pressure + high wind signals a Storm.",
+  });
 
   function syncUI() {
     hudLevelEl.textContent = String(gameState.currentLevel);
@@ -207,6 +217,8 @@
     gameState.deployedSensors = [];
     gameState.draggingSensor = null;
     selectedWeather = null;
+    feedbackMessage = "";
+    feedbackTimer = 0;
     for (const slot of mountingSlots) {
       slot.occupiedBy = null;
     }
@@ -234,6 +246,13 @@
   }
 
   function update(dt) {
+    if (feedbackTimer > 0) {
+      feedbackTimer = Math.max(0, feedbackTimer - dt);
+      if (feedbackTimer === 0) {
+        feedbackMessage = "";
+      }
+    }
+
     if (gameState.state === GAME_STATES.LEVEL_1) {
       gameState.timer += dt;
     } else if (gameState.state === GAME_STATES.LEVEL_2) {
@@ -487,6 +506,29 @@
     drawSensorDock(ctx);
     drawTelemetryBadges(ctx);
 
+    if (feedbackMessage) {
+      ctx.save();
+      ctx.font = "600 14px system-ui, -apple-system, sans-serif";
+      const textW = ctx.measureText(feedbackMessage).width;
+      const boxW = Math.min(LOGICAL_WIDTH - 32, textW + 28);
+      const boxX = (LOGICAL_WIDTH - boxW) / 2;
+      const boxY = 14;
+
+      ctx.fillStyle = "rgba(8, 20, 38, 0.9)";
+      ctx.strokeStyle = feedbackColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxW, 32, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(feedbackMessage, LOGICAL_WIDTH / 2, boxY + 16);
+      ctx.restore();
+    }
+
     // Core status readout
     ctx.fillStyle = "#e6f0ff";
     ctx.font = "600 20px system-ui, -apple-system, sans-serif";
@@ -613,6 +655,40 @@
       syncUI();
     });
   }
+
+  submitForecastBtn.addEventListener("click", () => {
+    if (gameState.deployedSensors.length !== 3 || !selectedWeather) return;
+
+    if (selectedWeather === gameState.targetWeather) {
+      const timeBonus = gameState.currentLevel === 2 ? Math.ceil(gameState.timer) * 2 : 0;
+      const points = 100 + timeBonus;
+      gameState.score += points;
+      feedbackMessage =
+        timeBonus > 0
+          ? `Forecast accurate! +100 pts (+${timeBonus} time bonus)`
+          : "Forecast accurate! +100 pts";
+      feedbackColor = "#34d399";
+      feedbackTimer = 2.5;
+
+      if (gameState.currentLevel === 1) {
+        resetLevel(2);
+      } else {
+        gameState.state = GAME_STATES.WIN;
+        syncUI();
+      }
+    } else {
+      gameState.attemptsLeft -= 1;
+      const hint = WEATHER_HINTS[gameState.targetWeather] || "Check all three sensor readings.";
+      feedbackMessage = `${hint} (${gameState.attemptsLeft} attempts left)`;
+      feedbackColor = "#fbbf24";
+      feedbackTimer = 4.0;
+
+      if (gameState.attemptsLeft <= 0) {
+        gameState.state = GAME_STATES.LOSE;
+      }
+      syncUI();
+    }
+  });
 
   startBtn.addEventListener("click", () => {
     gameState.score = 0;
