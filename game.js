@@ -118,6 +118,14 @@
     { id: "PRESSURE", x: 805, y: 360, radius: 38, label: "PRESSURE", color: "#34d399", occupiedBy: null },
   ];
 
+  const sensors = [
+    new Sensor({ type: "WIND", homeX: 320, homeY: 490 }),
+    new Sensor({ type: "TEMP", homeX: 480, homeY: 490 }),
+    new Sensor({ type: "PRESSURE", homeX: 640, homeY: 490 }),
+  ];
+
+  let hoveredSensor = null;
+
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
@@ -157,6 +165,12 @@
     for (const slot of mountingSlots) {
       slot.occupiedBy = null;
     }
+    for (const sensor of sensors) {
+      sensor.x = sensor.homeX;
+      sensor.y = sensor.homeY;
+      sensor.deployed = false;
+    }
+    hoveredSensor = null;
     syncUI();
   }
 
@@ -329,9 +343,38 @@
     }
   }
 
+  function drawSensorDock(ctx) {
+    // Translucent bottom dock strip (y = 450 to y = 530)
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 20, 38, 0.76)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(180, 450, 600, 80, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Draw all sensors, highlighting the hovered one
+    for (const sensor of sensors) {
+      const isHovered = sensor === hoveredSensor;
+      ctx.save();
+      if (isHovered) {
+        ctx.shadowColor = "rgba(255, 255, 255, 0.75)";
+        ctx.shadowBlur = 16;
+        ctx.translate(sensor.x, sensor.y);
+        ctx.scale(1.08, 1.08);
+        ctx.translate(-sensor.x, -sensor.y);
+      }
+      sensor.draw(ctx);
+      ctx.restore();
+    }
+  }
+
   function render() {
     drawBackground(ctx);
     drawMountingSlots(ctx);
+    drawSensorDock(ctx);
 
     // Core status readout
     ctx.fillStyle = "#e6f0ff";
@@ -362,6 +405,31 @@
 
     requestAnimationFrame(gameLoop);
   }
+
+  function getLogicalPointerPos(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
+      y: ((event.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
+    };
+  }
+
+  canvas.addEventListener("pointermove", (event) => {
+    const pos = getLogicalPointerPos(event);
+    hoveredSensor = null;
+    for (const sensor of sensors) {
+      const dx = pos.x - sensor.x;
+      const dy = pos.y - sensor.y;
+      if (Math.hypot(dx, dy) <= sensor.radius) {
+        hoveredSensor = sensor;
+        break;
+      }
+    }
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    hoveredSensor = null;
+  });
 
   startBtn.addEventListener("click", () => {
     gameState.score = 0;
