@@ -25,9 +25,36 @@
   };
 
   const SENSOR_CONFIG = Object.freeze({
-    WIND: { name: "Anemometer", color: "#22d3ee", unit: "kt" },
+    WIND: { name: "Anemometer", color: "#22d3ee", unit: "km/h" },
     TEMP: { name: "Thermometer", color: "#fbbf24", unit: "°C" },
     PRESSURE: { name: "Barometer", color: "#a78bfa", unit: "hPa" },
+  });
+
+  const WEATHER_PATTERNS = Object.freeze({
+    SUNNY: {
+      label: "SUNNY",
+      WIND: { min: 4, max: 14 },
+      TEMP: { min: 24, max: 32 },
+      PRESSURE: { min: 1018, max: 1028 },
+    },
+    WINDY: {
+      label: "WINDY",
+      WIND: { min: 32, max: 52 },
+      TEMP: { min: 14, max: 22 },
+      PRESSURE: { min: 1004, max: 1014 },
+    },
+    RAINY: {
+      label: "RAINY",
+      WIND: { min: 14, max: 26 },
+      TEMP: { min: 11, max: 18 },
+      PRESSURE: { min: 998, max: 1008 },
+    },
+    STORMY: {
+      label: "STORMY",
+      WIND: { min: 48, max: 78 },
+      TEMP: { min: 8, max: 16 },
+      PRESSURE: { min: 978, max: 994 },
+    },
   });
 
   class Sensor {
@@ -44,7 +71,9 @@
       this.radius = 28;
       this.deployed = false;
       this.returning = false;
+      this.baseValue = value;
       this.value = value;
+      this.phase = Math.random() * Math.PI * 2;
       this.trend = trend;
     }
 
@@ -160,13 +189,23 @@
     gameState.state = levelNumber === 2 ? GAME_STATES.LEVEL_2 : GAME_STATES.LEVEL_1;
     gameState.timer = levelNumber === 2 ? 60 : 0;
     gameState.attemptsLeft = 3;
-    gameState.targetWeather = null;
+    const patternKeys = Object.keys(WEATHER_PATTERNS);
+    const chosenKey = patternKeys[Math.floor(Math.random() * patternKeys.length)];
+    gameState.targetWeather = chosenKey;
+    const pattern = WEATHER_PATTERNS[chosenKey];
+
     gameState.deployedSensors = [];
     gameState.draggingSensor = null;
     for (const slot of mountingSlots) {
       slot.occupiedBy = null;
     }
     for (const sensor of sensors) {
+      const range = pattern[sensor.type];
+      const mid = (range.min + range.max) / 2;
+      const spread = (range.max - range.min) * 0.25;
+      sensor.baseValue = mid + (Math.random() * 2 - 1) * spread;
+      sensor.value = sensor.baseValue;
+      sensor.phase = Math.random() * Math.PI * 2;
       sensor.x = sensor.homeX;
       sensor.y = sensor.homeY;
       sensor.deployed = false;
@@ -196,6 +235,13 @@
 
     const lerpFactor = Math.min(1, dt * 14);
     for (const sensor of sensors) {
+      if (sensor.deployed) {
+        sensor.phase += dt * 1.8;
+        const amp = sensor.type === "WIND" ? 2.2 : sensor.type === "TEMP" ? 0.6 : 1.1;
+        const noise = (Math.random() - 0.5) * amp * 0.25;
+        sensor.value = sensor.baseValue + Math.sin(sensor.phase) * amp + noise;
+      }
+
       if (!sensor.returning) continue;
       sensor.x += (sensor.homeX - sensor.x) * lerpFactor;
       sensor.y += (sensor.homeY - sensor.y) * lerpFactor;
