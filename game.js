@@ -170,8 +170,11 @@
   const startBtn = document.getElementById("startBtn");
   const winReplayBtn = document.getElementById("winReplayBtn");
   const loseRestartBtn = document.getElementById("loseRestartBtn");
+  const submitForecastBtn = document.getElementById("submitForecastBtn");
+  const weatherBtns = Array.from(document.querySelectorAll(".weather-btn"));
 
   let lastTimestamp = 0;
+  let selectedWeather = null;
 
   function syncUI() {
     hudLevelEl.textContent = String(gameState.currentLevel);
@@ -182,6 +185,13 @@
     menuOverlay.classList.toggle("hidden", gameState.state !== GAME_STATES.MENU);
     winOverlay.classList.toggle("hidden", gameState.state !== GAME_STATES.WIN);
     loseOverlay.classList.toggle("hidden", gameState.state !== GAME_STATES.LOSE);
+
+    for (const btn of weatherBtns) {
+      btn.classList.toggle("active", btn.dataset.weather === selectedWeather);
+    }
+
+    const allDeployed = gameState.deployedSensors.length === 3;
+    submitForecastBtn.disabled = !(allDeployed && selectedWeather !== null);
   }
 
   function resetLevel(levelNumber) {
@@ -196,6 +206,7 @@
 
     gameState.deployedSensors = [];
     gameState.draggingSensor = null;
+    selectedWeather = null;
     for (const slot of mountingSlots) {
       slot.occupiedBy = null;
     }
@@ -574,6 +585,7 @@
         slot.occupiedBy = s;
         gameState.deployedSensors.push(s);
         snapped = true;
+        syncUI();
         break;
       }
     }
@@ -594,6 +606,13 @@
       hoveredSensor = null;
     }
   });
+
+  for (const btn of weatherBtns) {
+    btn.addEventListener("click", () => {
+      selectedWeather = btn.dataset.weather;
+      syncUI();
+    });
+  }
 
   startBtn.addEventListener("click", () => {
     gameState.score = 0;

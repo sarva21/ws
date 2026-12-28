@@ -198,3 +198,48 @@ body {
   line-height: 1.45;
   color: var(--text-muted);
 }
+
+.prediction-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background-color: #081528;
+  border: 1px solid var(--border-panel);
+  border-radius: 8px;
+}
+
+.weather-choices {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.weather-btn {
+  cursor: pointer;
+  padding: 8px 14px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  background-color: #0f213a;
+  border: 1px solid var(--border-panel);
+  border-radius: 6px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.weather-btn:hover {
+  border-color: var(--accent);
+}
+
+.weather-btn.active {
+  background-color: rgba(56, 189, 248, 0.22);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+#submitForecastBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
