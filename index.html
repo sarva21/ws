@@ -12,8 +12,49 @@
       <h1>Weather Station</h1>
       <span class="station-badge">Simulation G0281 Core</span>
     </header>
+    <section class="hud-bar" aria-label="Game HUD">
+      <div class="hud-items">
+        <div class="hud-item">
+          <span class="hud-label">Level</span>
+          <span id="hudLevel" class="hud-value">1</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Score</span>
+          <span id="hudScore" class="hud-value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Timer</span>
+          <span id="hudTimer" class="hud-value">Training</span>
+        </div>
+      </div>
+      <button id="restartBtn" class="hud-btn" type="button">Restart</button>
+    </section>
     <div class="canvas-wrapper">
       <canvas id="gameCanvas" aria-label="Weather Station Simulation Canvas"></canvas>
+
+      <div id="menuOverlay" class="overlay">
+        <div class="overlay-card">
+          <h2>Weather Station</h2>
+          <p>Deploy atmospheric sensors and calibrate readings to forecast incoming weather.</p>
+          <button id="startBtn" class="primary-btn" type="button">Start Simulation</button>
+        </div>
+      </div>
+
+      <div id="winOverlay" class="overlay hidden">
+        <div class="overlay-card">
+          <h2>Forecast Complete</h2>
+          <p id="winSummary">All atmospheric targets calibrated.</p>
+          <button id="winReplayBtn" class="primary-btn" type="button">Replay</button>
+        </div>
+      </div>
+
+      <div id="loseOverlay" class="overlay hidden">
+        <div class="overlay-card">
+          <h2>Simulation Failed</h2>
+          <p id="loseSummary">Calibration window expired or attempts exhausted.</p>
+          <button id="loseRestartBtn" class="primary-btn" type="button">Restart</button>
+        </div>
+      </div>
     </div>
   </main>
   <script src="game.js"></script>
