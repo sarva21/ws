@@ -212,6 +212,8 @@
 
   let hoveredSensor = null;
   let blockers = [];
+  let shakeTimer = 0;
+  let blockedPopup = { text: "Blocked!", x: 0, y: 0, timer: 0 };
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
@@ -297,6 +299,8 @@
     awaitingNextLevel = false;
     feedbackMessage = "";
     feedbackTimer = 0;
+    shakeTimer = 0;
+    blockedPopup.timer = 0;
     for (const slot of mountingSlots) {
       slot.occupiedBy = null;
     }
@@ -358,6 +362,14 @@
       }
     }
 
+    if (shakeTimer > 0) {
+      shakeTimer = Math.max(0, shakeTimer - dt);
+    }
+    if (blockedPopup.timer > 0) {
+      blockedPopup.timer = Math.max(0, blockedPopup.timer - dt);
+      blockedPopup.y -= 28 * dt;
+    }
+
     if (gameState.state === GAME_STATES.LEVEL_1) {
       gameState.timer += dt;
     } else if (gameState.state === GAME_STATES.LEVEL_2) {
@@ -367,6 +379,18 @@
       }
       for (const blocker of blockers) {
         blocker.update(dt);
+      }
+      if (gameState.draggingSensor) {
+        const s = gameState.draggingSensor;
+        for (const b of blockers) {
+          if (circleRectIntersects(s.x, s.y, s.radius, b.x, b.y, b.width, b.height)) {
+            s.returning = true;
+            gameState.draggingSensor = null;
+            shakeTimer = 0.15;
+            blockedPopup = { text: "Blocked!", x: s.x, y: s.y - 20, timer: 0.75 };
+            break;
+          }
+        }
       }
       syncUI();
     }
@@ -623,6 +647,12 @@
   }
 
   function render() {
+    ctx.save();
+    if (shakeTimer > 0) {
+      const mag = 5 * (shakeTimer / 0.15);
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
+
     drawBackground(ctx);
     drawMountingSlots(ctx);
     for (const blocker of blockers) {
@@ -630,6 +660,17 @@
     }
     drawSensorDock(ctx);
     drawTelemetryBadges(ctx);
+
+    if (blockedPopup.timer > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, blockedPopup.timer / 0.25);
+      ctx.fillStyle = "#f43f5e";
+      ctx.font = "700 16px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(blockedPopup.text, blockedPopup.x, blockedPopup.y);
+      ctx.restore();
+    }
 
     if (feedbackMessage) {
       ctx.save();
@@ -678,6 +719,8 @@
       LOGICAL_WIDTH / 2,
       68
     );
+
+    ctx.restore();
   }
 
   function gameLoop(timestamp) {
@@ -705,6 +748,12 @@
 
   function clamp(val, min, max) {
     return Math.max(min, Math.min(max, val));
+  }
+
+  function circleRectIntersects(cx, cy, r, rx, ry, rw, rh) {
+    const closestX = clamp(cx, rx, rx + rw);
+    const closestY = clamp(cy, ry, ry + rh);
+    return Math.hypot(cx - closestX, cy - closestY) < r;
   }
 
   canvas.addEventListener("pointerdown", (e) => {
